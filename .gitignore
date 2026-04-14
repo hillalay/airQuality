@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local dependency vendor directory
+# Remove this ignore rule if you intentionally want to keep .pydeps versioned.
+# .pydeps/

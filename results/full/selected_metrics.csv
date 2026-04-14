@@ -1,0 +1,16 @@
+dataset,variant,horizon,model,train_rows,test_rows,selected_feature_count,MAE,RMSE,R2
+air_quality_all_clean_encoded.csv,selected,1,Random Forest Regressor,329614,82404,12,11.185848072642557,20.291922887909035,0.9429832255396668
+air_quality_all_clean_encoded.csv,selected,1,Gradient Boosting Regressor,329614,82404,12,11.251294263014827,20.514528518994943,0.9417253976676532
+air_quality_all_clean_encoded.csv,selected,1,Linear Regression,329614,82404,12,11.46282625690833,20.70994772157209,0.9406098744296366
+air_quality_all_clean_encoded.csv,selected,1,Decision Tree Regressor,329614,82404,12,12.026164093772458,22.565885845760487,0.9294883281543053
+air_quality_all_clean_encoded.csv,selected,1,SVR,8000,82404,12,13.959596463439366,33.934098436930505,0.8405484045965954
+air_quality_all_clean_encoded.csv,selected,8,Random Forest Regressor,329552,82389,12,30.578123101205318,47.741511170564735,0.6844025263805679
+air_quality_all_clean_encoded.csv,selected,8,Decision Tree Regressor,329552,82389,12,34.99445623607851,55.36886972958569,0.575505066734165
+air_quality_all_clean_encoded.csv,selected,8,Gradient Boosting Regressor,329552,82389,12,36.62127594140561,57.20420568577278,0.5468968163295297
+air_quality_all_clean_encoded.csv,selected,8,Linear Regression,329552,82389,12,38.629439832289485,59.799454095007775,0.5048513111940194
+air_quality_all_clean_encoded.csv,selected,8,SVR,8000,82389,12,37.33645890144056,61.19447672733792,0.48147984091580986
+air_quality_all_clean_encoded.csv,selected,24,Random Forest Regressor,329412,82353,12,34.94438073850281,50.67952348868346,0.6444098241781373
+air_quality_all_clean_encoded.csv,selected,24,Decision Tree Regressor,329412,82353,12,43.744584010267495,64.1070727086225,0.4310205240339887
+air_quality_all_clean_encoded.csv,selected,24,Gradient Boosting Regressor,329412,82353,12,50.86605037954823,71.45657223640102,0.2930819563981739
+air_quality_all_clean_encoded.csv,selected,24,Linear Regression,329412,82353,12,53.49846754528064,74.86490037807818,0.22403664827911374
+air_quality_all_clean_encoded.csv,selected,24,SVR,8000,82353,12,50.8054979444937,75.41306733802378,0.21263171163758599

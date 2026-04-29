@@ -1,0 +1,2 @@
+model,train_rows,test_rows,train_accuracy,train_macro_precision,train_macro_recall,train_macro_f1,train_roc_auc_ovr_macro,test_accuracy,test_macro_precision,test_macro_recall,test_macro_f1,test_roc_auc_ovr_macro
+HistGradientBoostingClassifier,329623,82406,0.7986396580335717,0.7989334887819587,0.7837588116540063,0.7894248621608885,0.9687522927433854,0.7793243210445842,0.7608064228401018,0.7759808581897012,0.7653024025462765,0.9649586325235723

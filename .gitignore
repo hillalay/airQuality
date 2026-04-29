@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+results/classification_check/
+results/explainability_shap_check/
+results/explainability_sample/
+results/validation_sample/

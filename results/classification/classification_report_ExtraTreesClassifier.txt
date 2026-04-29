@@ -1,12 +1,12 @@
                                 precision    recall  f1-score   support
 
-                          Good       0.85      0.70      0.77     13084
-                      Moderate       0.66      0.80      0.72     18704
-Unhealthy for Sensitive Groups       0.64      0.23      0.34     10961
-                     Unhealthy       0.75      0.93      0.83     27961
-                Very Unhealthy       0.80      0.65      0.71      7995
-                     Hazardous       0.84      0.85      0.84      3701
+                          Good       0.81      0.66      0.73     13084
+                      Moderate       0.62      0.78      0.69     18704
+Unhealthy for Sensitive Groups       0.61      0.02      0.04     10961
+                     Unhealthy       0.68      0.95      0.79     27961
+                Very Unhealthy       0.79      0.54      0.64      7995
+                     Hazardous       0.87      0.82      0.84      3701
 
-                      accuracy                           0.74     82406
-                     macro avg       0.75      0.69      0.70     82406
-                  weighted avg       0.74      0.74      0.72     82406
+                      accuracy                           0.69     82406
+                     macro avg       0.73      0.63      0.62     82406
+                  weighted avg       0.70      0.69      0.65     82406

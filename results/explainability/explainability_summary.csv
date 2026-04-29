@@ -1,0 +1,2 @@
+model,train_rows_used,test_rows,training_time_sec,test_macro_f1,method,shap_status
+HistGradientBoostingClassifier,120000,82406,13.297574000025634,0.7621439110376441,Permutation importance + dependency-free LIME-style local surrogate + optional SHAP,SHAP completed with 100 background rows and 200 explained test rows.

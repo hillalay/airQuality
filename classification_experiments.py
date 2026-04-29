@@ -25,7 +25,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 CLASS_NAME_MAP = {
     0: "Good",
@@ -60,6 +60,24 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=0.2,
         help="Test split ratio (default: 0.2 = 20%%).",
+    )
+    parser.add_argument(
+        "--tree-estimators",
+        type=int,
+        default=100,
+        help="Number of trees for RandomForest and ExtraTrees (default: 100).",
+    )
+    parser.add_argument(
+        "--tree-max-depth",
+        type=int,
+        default=20,
+        help="Maximum tree depth for RandomForest and ExtraTrees (default: 20).",
+    )
+    parser.add_argument(
+        "--tree-jobs",
+        type=int,
+        default=1,
+        help="Parallel jobs for tree models. Use 1 to reduce RAM usage (default: 1).",
     )
     return parser.parse_args()
 
@@ -103,6 +121,29 @@ def chronological_train_test_split(
     return X.iloc[:split_idx], X.iloc[split_idx:], y.iloc[:split_idx], y.iloc[split_idx:]
 
 
+def build_class_distribution(y_true: pd.Series, y_pred: np.ndarray) -> pd.DataFrame:
+    true_counts = y_true.value_counts()
+    pred_counts = pd.Series(y_pred).value_counts()
+    total_true = len(y_true)
+    total_pred = len(y_pred)
+
+    rows = []
+    for label in sorted(CLASS_NAME_MAP.keys()):
+        actual_count = int(true_counts.get(label, 0))
+        predicted_count = int(pred_counts.get(label, 0))
+        rows.append(
+            {
+                "class": CLASS_NAME_MAP[label],
+                "actual_count": actual_count,
+                "actual_percent": round((actual_count / total_true) * 100, 2),
+                "predicted_count": predicted_count,
+                "predicted_percent": round((predicted_count / total_pred) * 100, 2),
+            }
+        )
+
+    return pd.DataFrame(rows)
+
+
 def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     numeric_columns = X.select_dtypes(include=[np.number]).columns.tolist()
     categorical_columns = [
@@ -111,6 +152,7 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     numeric_pipeline = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
         ]
     )
 
@@ -130,7 +172,14 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     )
 
 
-def run_experiments(df: pd.DataFrame, output_dir: Path, test_size: float) -> pd.DataFrame:
+def run_experiments(
+    df: pd.DataFrame,
+    output_dir: Path,
+    test_size: float,
+    tree_estimators: int,
+    tree_max_depth: int,
+    tree_jobs: int,
+) -> pd.DataFrame:
     if "air_quality_label" not in df.columns:
         raise ValueError(
             "The target column 'air_quality_label' was not found in the dataset.")
@@ -164,14 +213,16 @@ def run_experiments(df: pd.DataFrame, output_dir: Path, test_size: float) -> pd.
     models = {
         "LogisticRegression": LogisticRegression(max_iter=2000, n_jobs=None),
         "RandomForestClassifier": RandomForestClassifier(
-            n_estimators=250,
+            n_estimators=tree_estimators,
+            max_depth=tree_max_depth,
             random_state=42,
-            n_jobs=-1,
+            n_jobs=tree_jobs,
         ),
         "ExtraTreesClassifier": ExtraTreesClassifier(
-            n_estimators=300,
+            n_estimators=tree_estimators,
+            max_depth=tree_max_depth,
             random_state=42,
-            n_jobs=-1,
+            n_jobs=tree_jobs,
         ),
         "GradientBoostingClassifier": GradientBoostingClassifier(random_state=42),
         "HistGradientBoostingClassifier": HistGradientBoostingClassifier(random_state=42),
@@ -253,6 +304,11 @@ def run_experiments(df: pd.DataFrame, output_dir: Path, test_size: float) -> pd.
             encoding="utf-8",
         )
 
+        class_distribution = build_class_distribution(y_test, y_pred)
+        class_distribution.to_csv(
+            output_dir / f"class_distribution_{model_name}.csv", index=False
+        )
+
         # Save metrics row.
         results_rows.append(
             {
@@ -272,22 +328,22 @@ def run_experiments(df: pd.DataFrame, output_dir: Path, test_size: float) -> pd.
             }
         )
 
-        # Save feature importance for tree model (first available among RF/ET).
+        # Save feature importance for each tree model.
         if model_name in {"RandomForestClassifier", "ExtraTreesClassifier"}:
-            feature_importance_path = output_dir / "feature_importance.csv"
-            if not feature_importance_path.exists():
-                model_step = pipeline.named_steps["model"]
-                preprocess_step = pipeline.named_steps["preprocess"]
-                transformed_feature_names = preprocess_step.get_feature_names_out()
+            model_step = pipeline.named_steps["model"]
+            preprocess_step = pipeline.named_steps["preprocess"]
+            transformed_feature_names = preprocess_step.get_feature_names_out()
 
-                fi_df = pd.DataFrame(
-                    {
-                        "feature": transformed_feature_names,
-                        "importance": model_step.feature_importances_,
-                        "model": model_name,
-                    }
-                ).sort_values("importance", ascending=False)
-                fi_df.to_csv(feature_importance_path, index=False)
+            fi_df = pd.DataFrame(
+                {
+                    "feature": transformed_feature_names,
+                    "importance": model_step.feature_importances_,
+                    "model": model_name,
+                }
+            ).sort_values("importance", ascending=False)
+            fi_df.to_csv(
+                output_dir / f"feature_importance_{model_name}.csv", index=False
+            )
 
     results_df = pd.DataFrame(results_rows).sort_values(
         "macro_f1", ascending=False)
@@ -306,7 +362,13 @@ def main() -> None:
     df = pd.read_csv(input_path)
 
     results_df = run_experiments(
-        df=df, output_dir=output_dir, test_size=args.test_size)
+        df=df,
+        output_dir=output_dir,
+        test_size=args.test_size,
+        tree_estimators=args.tree_estimators,
+        tree_max_depth=args.tree_max_depth,
+        tree_jobs=args.tree_jobs,
+    )
 
     results_path = output_dir / "classification_results.csv"
     results_df.to_csv(results_path, index=False)
@@ -317,6 +379,19 @@ def main() -> None:
         f"{best_row['model']} | macro_f1={best_row['macro_f1']:.4f} | "
         f"accuracy={best_row['accuracy']:.4f}"
     )
+
+    best_model_name = str(best_row["model"])
+    best_report_path = output_dir / f"classification_report_{best_model_name}.txt"
+    best_distribution_path = output_dir / f"class_distribution_{best_model_name}.csv"
+
+    if best_report_path.exists():
+        print("\nClassification report for best model:")
+        print(best_report_path.read_text(encoding="utf-8"))
+
+    if best_distribution_path.exists():
+        print("\nActual vs predicted class distribution for best model:")
+        print(pd.read_csv(best_distribution_path).to_string(index=False))
+
     print(f"Results saved to: {results_path}")
 
 

@@ -1,7 +1,7 @@
 ,pred_Good,pred_Moderate,pred_Unhealthy for Sensitive Groups,pred_Unhealthy,pred_Very Unhealthy,pred_Hazardous
-true_Good,9172,3847,4,51,5,5
-true_Moderate,1654,15025,902,1123,0,0
-true_Unhealthy for Sensitive Groups,14,3219,2560,5168,0,0
-true_Unhealthy,6,678,554,25879,818,26
-true_Very Unhealthy,0,3,0,2252,5184,556
-true_Hazardous,0,0,0,62,510,3129
+true_Good,8673,4326,1,75,4,5
+true_Moderate,1970,14508,82,2144,0,0
+true_Unhealthy for Sensitive Groups,21,3559,240,7141,0,0
+true_Unhealthy,9,835,68,26453,578,18
+true_Very Unhealthy,0,3,0,3264,4289,439
+true_Hazardous,0,0,0,100,569,3032

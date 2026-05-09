@@ -1,27 +1,26 @@
 from __future__ import annotations
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.svm import SVR
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.linear_model import LinearRegression
+from sklearn.inspection import permutation_importance
+from sklearn.feature_selection import SelectKBest, mutual_info_regression
+from sklearn.compose import ColumnTransformer
+from sklearn.base import clone
+import pandas as pd
+import numpy as np
 
 import argparse
 import math
 import sys
 from pathlib import Path
 
-LOCAL_DEPS = Path(__file__).resolve().parent / ".pydeps"
+LOCAL_DEPS = Path(__file__).resolve().parent.parent / ".pydeps"
 if LOCAL_DEPS.exists():
     sys.path.append(str(LOCAL_DEPS))
-
-import numpy as np
-import pandas as pd
-from sklearn.base import clone
-from sklearn.compose import ColumnTransformer
-from sklearn.feature_selection import SelectKBest, mutual_info_regression
-from sklearn.inspection import permutation_importance
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVR
-from sklearn.tree import DecisionTreeRegressor
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 
 
 HORIZONS = (1, 8, 24)
@@ -35,7 +34,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--data",
-        default="pilot_clean_encoded.csv",
+        default="data/processed/pilot_clean_encoded.csv",
         help="Input CSV path. Defaults to the pilot dataset for faster iteration.",
     )
     parser.add_argument(
@@ -73,11 +72,13 @@ def load_dataset(csv_path: Path) -> pd.DataFrame:
     if bool_cols:
         df[bool_cols] = df[bool_cols].astype(int)
 
-    sort_cols = [col for col in ["year", "month", "day", "hour"] if col in df.columns]
+    sort_cols = [col for col in ["year", "month",
+                                 "day", "hour"] if col in df.columns]
     station_cols = [col for col in df.columns if col.startswith("station_")]
     if station_cols:
         df["_station_group"] = df[station_cols].idxmax(axis=1)
-        df = df.sort_values(["_station_group", *sort_cols]).reset_index(drop=True)
+        df = df.sort_values(["_station_group", *sort_cols]
+                            ).reset_index(drop=True)
     elif sort_cols:
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
@@ -91,7 +92,8 @@ def add_targets(df: pd.DataFrame, horizons: tuple[int, ...]) -> pd.DataFrame:
     for horizon in horizons:
         target_name = f"target_t_plus_{horizon}"
         if station_group:
-            result[target_name] = result.groupby(station_group)[TARGET_COLUMN].shift(-horizon)
+            result[target_name] = result.groupby(
+                station_group)[TARGET_COLUMN].shift(-horizon)
         else:
             result[target_name] = result[TARGET_COLUMN].shift(-horizon)
 
@@ -168,7 +170,8 @@ def run_model(
     train_count = len(X_train)
 
     if model_name == "SVR" and len(X_train) > svr_max_train_samples:
-        sampled_index = np.linspace(0, len(X_train) - 1, svr_max_train_samples, dtype=int)
+        sampled_index = np.linspace(
+            0, len(X_train) - 1, svr_max_train_samples, dtype=int)
         X_fit = X_train.iloc[sampled_index]
         y_fit = y_train.iloc[sampled_index]
         train_count = len(X_fit)
@@ -184,7 +187,8 @@ def run_model(
 def select_features(
     X_train: pd.DataFrame, y_train: pd.Series, X_test: pd.DataFrame, top_k: int
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    selector = SelectKBest(score_func=mutual_info_regression, k=min(top_k, X_train.shape[1]))
+    selector = SelectKBest(score_func=mutual_info_regression,
+                           k=min(top_k, X_train.shape[1]))
     selector.fit(X_train, y_train)
     support = selector.get_support()
 
@@ -291,10 +295,12 @@ def build_report(
     lines.append("## Selected Features")
     for horizon in HORIZONS:
         top_features = feature_rankings[horizon].head(5)["feature"].tolist()
-        lines.append(f"Top selected features for t+{horizon}: {', '.join(top_features)}.")
+        lines.append(
+            f"Top selected features for t+{horizon}: {', '.join(top_features)}.")
     lines.append("")
     lines.append("## Best-Model Interpretation")
-    best_row = comparison_df.sort_values("selected_best_rmse", ascending=True).iloc[0]
+    best_row = comparison_df.sort_values(
+        "selected_best_rmse", ascending=True).iloc[0]
     best_importance = importance_df[
         (importance_df["horizon"] == best_row["horizon"])
         & (importance_df["model"] == best_row["selected_best_model"])
@@ -307,7 +313,8 @@ def build_report(
         f"The most influential features according to permutation importance were {top_pairs}."
     )
     lines.append("")
-    lines.append("These paragraphs can be adapted directly into the report's Models, Experimental Results, and Comparison sections.")
+    lines.append(
+        "These paragraphs can be adapted directly into the report's Models, Experimental Results, and Comparison sections.")
     return "\n".join(lines)
 
 
@@ -329,7 +336,8 @@ def main() -> None:
     selected_rows: list[dict[str, object]] = []
     selection_tables: list[pd.DataFrame] = []
     importance_tables: list[pd.DataFrame] = []
-    trained_selected_models: dict[int, tuple[str, Pipeline, pd.DataFrame, pd.Series]] = {}
+    trained_selected_models: dict[int, tuple[str,
+                                             Pipeline, pd.DataFrame, pd.Series]] = {}
     feature_rankings: dict[int, pd.DataFrame] = {}
 
     for horizon in HORIZONS:
@@ -337,7 +345,8 @@ def main() -> None:
         horizon_df = df.dropna(subset=[target_name]).copy()
         X = horizon_df[feature_columns]
         y = horizon_df[target_name]
-        X_train, X_test, y_train, y_test = chronological_split(X, y, args.test_size)
+        X_train, X_test, y_train, y_test = chronological_split(
+            X, y, args.test_size)
 
         X_train_sel, X_test_sel, selected_table = select_features(
             X_train, y_train, X_test, args.top_k
@@ -347,7 +356,8 @@ def main() -> None:
         feature_rankings[horizon] = selected_table[selected_table["selected"]].copy()
 
         best_selected_rmse = float("inf")
-        best_selected_bundle: tuple[str, Pipeline, pd.DataFrame, pd.Series] | None = None
+        best_selected_bundle: tuple[str, Pipeline,
+                                    pd.DataFrame, pd.Series] | None = None
 
         for model_name, pipeline in model_specs.items():
             trained_model, predictions, train_count = run_model(
@@ -379,7 +389,8 @@ def main() -> None:
                 X_test_sel,
                 args.svr_max_train_samples,
             )
-            selected_metrics = evaluate_predictions(y_test, selected_predictions)
+            selected_metrics = evaluate_predictions(
+                y_test, selected_predictions)
             selected_rows.append(
                 {
                     "dataset": data_path.name,
@@ -395,14 +406,18 @@ def main() -> None:
 
             if selected_metrics["RMSE"] < best_selected_rmse:
                 best_selected_rmse = selected_metrics["RMSE"]
-                best_selected_bundle = (model_name, trained_selected, X_test_sel, y_test)
+                best_selected_bundle = (
+                    model_name, trained_selected, X_test_sel, y_test)
 
         if best_selected_bundle is None:
-            raise RuntimeError(f"No selected model was trained for horizon {horizon}.")
+            raise RuntimeError(
+                f"No selected model was trained for horizon {horizon}.")
         trained_selected_models[horizon] = best_selected_bundle
 
-    baseline_df = pd.DataFrame(baseline_rows).sort_values(["horizon", "RMSE", "model"])
-    selected_df = pd.DataFrame(selected_rows).sort_values(["horizon", "RMSE", "model"])
+    baseline_df = pd.DataFrame(baseline_rows).sort_values([
+        "horizon", "RMSE", "model"])
+    selected_df = pd.DataFrame(selected_rows).sort_values([
+        "horizon", "RMSE", "model"])
     selection_df = pd.concat(selection_tables, ignore_index=True)
 
     comparison_rows: list[dict[str, object]] = []
@@ -432,7 +447,8 @@ def main() -> None:
 
     baseline_df.to_csv(output_dir / "baseline_metrics.csv", index=False)
     selected_df.to_csv(output_dir / "selected_metrics.csv", index=False)
-    comparison_df.to_csv(output_dir / "feature_selection_comparison.csv", index=False)
+    comparison_df.to_csv(
+        output_dir / "feature_selection_comparison.csv", index=False)
     selection_df.to_csv(output_dir / "selected_features.csv", index=False)
     importance_df.to_csv(output_dir / "feature_importance.csv", index=False)
 
@@ -449,7 +465,8 @@ def main() -> None:
     print(f"Saved results to {output_dir.resolve()}")
     print("")
     print("Best selected-model RMSE values by horizon:")
-    print(selected_df.groupby("horizon").first()[["model", "RMSE", "MAE", "R2"]].to_string())
+    print(selected_df.groupby("horizon").first()[
+          ["model", "RMSE", "MAE", "R2"]].to_string())
 
 
 if __name__ == "__main__":

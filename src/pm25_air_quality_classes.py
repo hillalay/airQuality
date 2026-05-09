@@ -57,10 +57,12 @@ def add_air_quality_columns(
     print(f"Missing PM2.5 values in '{pm25_column}': {missing_pm25_count}")
 
     # Create categorical air-quality class from PM2.5 values.
-    result_df["air_quality_class"] = result_df[pm25_column].apply(pm25_to_air_quality_class)
+    result_df["air_quality_class"] = result_df[pm25_column].apply(
+        pm25_to_air_quality_class)
 
     # Create numeric labels for modeling.
-    result_df["air_quality_label"] = result_df["air_quality_class"].map(CLASS_LABEL_MAP)
+    result_df["air_quality_label"] = result_df["air_quality_class"].map(
+        CLASS_LABEL_MAP)
 
     # Count table by class.
     class_counts = (
@@ -99,7 +101,8 @@ def add_air_quality_columns(
             f"{low_class_threshold_percent:.1f}%."
         )
     else:
-        low_class_names = ", ".join(low_classes["air_quality_class"].astype(str).tolist())
+        low_class_names = ", ".join(
+            low_classes["air_quality_class"].astype(str).tolist())
         print(
             "\nClass balance comment: These classes are low-frequency "
             f"(< {low_class_threshold_percent:.1f}%): {low_class_names}."
@@ -120,12 +123,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--input",
-        default="air_quality_all_clean_encoded.csv",
+        default="data/processed/air_quality_all_clean_encoded.csv",
         help="Input CSV path.",
     )
     parser.add_argument(
         "--output",
-        default="air_quality_with_classes.csv",
+        default="data/processed/air_quality_with_classes.csv",
         help="Output CSV path.",
     )
     parser.add_argument(

@@ -1,18 +1,5 @@
 from __future__ import annotations
-
-import argparse
-import math
-import os
-import time
-from pathlib import Path
-
-os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-
-import numpy as np
-import pandas as pd
-from sklearn.base import clone
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestRegressor
+from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import (
     accuracy_score,
     f1_score,
@@ -23,7 +10,19 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import TimeSeriesSplit
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestRegressor
+from sklearn.base import clone
+import pandas as pd
+import numpy as np
+
+import argparse
+import math
+import os
+import time
+from pathlib import Path
+
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 
 CLASS_TARGET = "air_quality_label"
@@ -37,8 +36,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run cross-validation, LOSO, and overfitting checks for the PM2.5 project."
     )
-    parser.add_argument("--classification-data", default="air_quality_with_classes.csv")
-    parser.add_argument("--regression-data", default="air_quality_all_clean_encoded.csv")
+    parser.add_argument("--classification-data",
+                        default="data/processed/air_quality_with_classes.csv")
+    parser.add_argument(
+        "--regression-data", default="data/processed/air_quality_all_clean_encoded.csv")
     parser.add_argument("--output-dir", default="results/validation")
     parser.add_argument("--cv-splits", type=int, default=5)
     parser.add_argument("--test-size", type=float, default=0.2)
@@ -117,11 +118,13 @@ def chronological_split(
 def classification_frame(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     df = sort_chronologically(convert_bool_columns(df))
     if CLASS_TARGET not in df.columns:
-        raise ValueError(f"Missing classification target column: {CLASS_TARGET}")
+        raise ValueError(
+            f"Missing classification target column: {CLASS_TARGET}")
     df = add_station_group(df)
     y = df[CLASS_TARGET].astype(int)
     groups = df["_station_group"].copy()
-    drop_cols = [col for col in [*LEAKAGE_COLUMNS, "_station_group"] if col in df.columns]
+    drop_cols = [col for col in [*LEAKAGE_COLUMNS,
+                                 "_station_group"] if col in df.columns]
     X = df.drop(columns=drop_cols)
     return X, y, groups
 
@@ -131,7 +134,8 @@ def regression_frame(
 ) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     df = add_station_group(sort_chronologically(convert_bool_columns(df)))
     target_col = f"target_t_plus_{horizon}"
-    df[target_col] = df.groupby("_station_group")[REGRESSION_TARGET].shift(-horizon)
+    df[target_col] = df.groupby("_station_group")[
+        REGRESSION_TARGET].shift(-horizon)
     df = df.dropna(subset=[target_col]).copy()
     y = df[target_col]
     groups = df["_station_group"].copy()
@@ -197,9 +201,11 @@ def run_classification_validation(
         start = time.perf_counter()
         fold_model.fit(X.iloc[train_idx], y.iloc[train_idx])
         train_time = time.perf_counter() - start
-        row = {"fold": fold, "train_rows": len(train_idx), "test_rows": len(test_idx)}
+        row = {"fold": fold, "train_rows": len(
+            train_idx), "test_rows": len(test_idx)}
         row["training_time_sec"] = train_time
-        row.update(classification_metrics(fold_model, X.iloc[test_idx], y.iloc[test_idx]))
+        row.update(classification_metrics(
+            fold_model, X.iloc[test_idx], y.iloc[test_idx]))
         cv_rows.append(row)
 
     X_train, X_test, y_train, y_test = chronological_split(X, y, test_size)
@@ -214,7 +220,8 @@ def run_classification_validation(
         ("test", X_test, y_test),
     ]:
         metrics = classification_metrics(holdout_model, X_part, y_part)
-        overfit_row.update({f"{prefix}_{key}": value for key, value in metrics.items()})
+        overfit_row.update(
+            {f"{prefix}_{key}": value for key, value in metrics.items()})
 
     loso_rows: list[dict[str, object]] = []
     for station in sorted(groups.unique()):
@@ -233,7 +240,8 @@ def run_classification_validation(
             "test_rows": int(test_mask.sum()),
             "training_time_sec": train_time,
         }
-        row.update(classification_metrics(fold_model, X.loc[test_mask], y.loc[test_mask]))
+        row.update(classification_metrics(
+            fold_model, X.loc[test_mask], y.loc[test_mask]))
         loso_rows.append(row)
 
     return pd.DataFrame(cv_rows), pd.DataFrame([overfit_row]), pd.DataFrame(loso_rows)
@@ -262,9 +270,11 @@ def run_regression_validation(
         start = time.perf_counter()
         fold_model.fit(X.iloc[train_idx], y.iloc[train_idx])
         train_time = time.perf_counter() - start
-        row = {"fold": fold, "train_rows": len(train_idx), "test_rows": len(test_idx)}
+        row = {"fold": fold, "train_rows": len(
+            train_idx), "test_rows": len(test_idx)}
         row["training_time_sec"] = train_time
-        row.update(regression_metrics(fold_model, X.iloc[test_idx], y.iloc[test_idx]))
+        row.update(regression_metrics(
+            fold_model, X.iloc[test_idx], y.iloc[test_idx]))
         cv_rows.append(row)
 
     X_train, X_test, y_train, y_test = chronological_split(X, y, test_size)
@@ -279,7 +289,8 @@ def run_regression_validation(
         ("test", X_test, y_test),
     ]:
         metrics = regression_metrics(holdout_model, X_part, y_part)
-        overfit_row.update({f"{prefix}_{key}": value for key, value in metrics.items()})
+        overfit_row.update(
+            {f"{prefix}_{key}": value for key, value in metrics.items()})
 
     loso_rows: list[dict[str, object]] = []
     for station in sorted(groups.unique()):
@@ -298,7 +309,8 @@ def run_regression_validation(
             "test_rows": int(test_mask.sum()),
             "training_time_sec": train_time,
         }
-        row.update(regression_metrics(fold_model, X.loc[test_mask], y.loc[test_mask]))
+        row.update(regression_metrics(
+            fold_model, X.loc[test_mask], y.loc[test_mask]))
         loso_rows.append(row)
 
     return pd.DataFrame(cv_rows), pd.DataFrame([overfit_row]), pd.DataFrame(loso_rows)
@@ -322,11 +334,14 @@ def main() -> None:
         loso_max_train_rows=args.loso_max_train_rows,
     )
     cls_cv.to_csv(output_dir / "classification_timeseries_cv.csv", index=False)
-    cls_overfit.to_csv(output_dir / "classification_overfitting_check.csv", index=False)
+    cls_overfit.to_csv(
+        output_dir / "classification_overfitting_check.csv", index=False)
     cls_loso.to_csv(output_dir / "classification_loso.csv", index=False)
 
-    reg_df = apply_row_cap(pd.read_csv(args.regression_data), max_rows=args.max_rows)
-    X_reg, y_reg, groups_reg = regression_frame(reg_df, horizon=args.regression_horizon)
+    reg_df = apply_row_cap(pd.read_csv(
+        args.regression_data), max_rows=args.max_rows)
+    X_reg, y_reg, groups_reg = regression_frame(
+        reg_df, horizon=args.regression_horizon)
     reg_cv, reg_overfit, reg_loso = run_regression_validation(
         X_reg,
         y_reg,
@@ -336,7 +351,8 @@ def main() -> None:
         loso_max_train_rows=args.loso_max_train_rows,
     )
     reg_cv.to_csv(output_dir / "regression_timeseries_cv.csv", index=False)
-    reg_overfit.to_csv(output_dir / "regression_overfitting_check.csv", index=False)
+    reg_overfit.to_csv(
+        output_dir / "regression_overfitting_check.csv", index=False)
     reg_loso.to_csv(output_dir / "regression_loso.csv", index=False)
 
     print(f"Validation outputs saved to: {output_dir.resolve()}")

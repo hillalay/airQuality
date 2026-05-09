@@ -1,0 +1,7 @@
+class,actual_count,actual_percent,predicted_count,predicted_percent
+Good,1728,17.28,1701,17.01
+Moderate,2352,23.52,3059,30.59
+Unhealthy for Sensitive Groups,1270,12.7,98,0.98
+Unhealthy,3191,31.91,4161,41.61
+Very Unhealthy,1002,10.02,664,6.64
+Hazardous,457,4.57,317,3.17

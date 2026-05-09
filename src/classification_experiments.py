@@ -47,7 +47,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--input",
-        default="air_quality_with_classes.csv",
+        default="data/processed/air_quality_with_classes.csv",
         help="Path to input CSV file.",
     )
     parser.add_argument(
@@ -199,8 +199,8 @@ def run_experiments(
     feature_drop_columns = [
         col for col in LEAKAGE_COLUMNS if col in df.columns]
     X = df.drop(columns=feature_drop_columns)
-    
-    bool_cols= X.select_dtypes(include=["bool"]).columns.tolist()
+
+    bool_cols = X.select_dtypes(include=["bool"]).columns.tolist()
     if bool_cols:
         print(f"Converting boolean feature columns to 0/1: {bool_cols}")
         X[bool_cols] = X[bool_cols].astype(int)
@@ -381,8 +381,10 @@ def main() -> None:
     )
 
     best_model_name = str(best_row["model"])
-    best_report_path = output_dir / f"classification_report_{best_model_name}.txt"
-    best_distribution_path = output_dir / f"class_distribution_{best_model_name}.csv"
+    best_report_path = output_dir / \
+        f"classification_report_{best_model_name}.txt"
+    best_distribution_path = output_dir / \
+        f"class_distribution_{best_model_name}.csv"
 
     if best_report_path.exists():
         print("\nClassification report for best model:")

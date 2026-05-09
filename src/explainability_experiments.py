@@ -1,4 +1,11 @@
 from __future__ import annotations
+from sklearn.metrics import f1_score
+from sklearn.linear_model import Ridge
+from sklearn.inspection import permutation_importance
+from sklearn.ensemble import HistGradientBoostingClassifier
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
 
 import argparse
 import os
@@ -7,14 +14,6 @@ from pathlib import Path
 
 os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
-
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.inspection import permutation_importance
-from sklearn.linear_model import Ridge
-from sklearn.metrics import f1_score
 
 
 CLASS_NAME_MAP = {
@@ -33,7 +32,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Create dependency-free LIME-style explanations for the PM2.5 classifier."
     )
-    parser.add_argument("--input", default="air_quality_with_classes.csv")
+    parser.add_argument(
+        "--input", default="data/processed/air_quality_with_classes.csv")
     parser.add_argument("--output-dir", default="results/explainability")
     parser.add_argument("--test-size", type=float, default=0.2)
     parser.add_argument("--train-sample-size", type=int, default=120000)
@@ -71,7 +71,8 @@ def prepare_classification_data(
 
     non_numeric = X.select_dtypes(exclude=[np.number]).columns.tolist()
     if non_numeric:
-        raise ValueError(f"Non-numeric columns found after preprocessing: {non_numeric}")
+        raise ValueError(
+            f"Non-numeric columns found after preprocessing: {non_numeric}")
 
     return X, y
 
@@ -110,14 +111,17 @@ def local_lime_explanation(
     stds = np.where(stds <= 1e-9, 1.0, stds)
 
     binary_mask = np.array(
-        [set(pd.unique(X_train[col].dropna())).issubset({0, 1}) for col in X_train.columns]
+        [set(pd.unique(X_train[col].dropna())).issubset(
+            {0, 1}) for col in X_train.columns]
     )
 
-    noise = rng.normal(loc=0.0, scale=0.75, size=(perturbations, len(feature_names)))
+    noise = rng.normal(loc=0.0, scale=0.75, size=(
+        perturbations, len(feature_names)))
     synthetic = x0 + noise * stds
 
     if binary_mask.any():
-        binary_rates = np.clip(np.nanmean(train_values[:, binary_mask], axis=0), 0.01, 0.99)
+        binary_rates = np.clip(np.nanmean(
+            train_values[:, binary_mask], axis=0), 0.01, 0.99)
         synthetic[:, binary_mask] = rng.binomial(
             1, binary_rates, size=(perturbations, int(binary_mask.sum()))
         )
@@ -162,7 +166,8 @@ def save_bar_plot(
 ) -> None:
     top = df.head(top_n).iloc[::-1]
     plt.figure(figsize=(9, 6))
-    colors = ["#31688e" if value >= 0 else "#b44d4d" for value in top[value_col]]
+    colors = ["#31688e" if value >=
+              0 else "#b44d4d" for value in top[value_col]]
     plt.barh(top[label_col], top[value_col], color=colors)
     plt.title(title)
     plt.xlabel(value_col.replace("_", " ").title())
@@ -220,7 +225,8 @@ def maybe_run_shap_explanations(
             "mean_abs_shap": mean_abs,
         }
     ).sort_values("mean_abs_shap", ascending=False)
-    global_importance.to_csv(output_dir / "shap_global_importance.csv", index=False)
+    global_importance.to_csv(
+        output_dir / "shap_global_importance.csv", index=False)
     save_bar_plot(
         global_importance,
         value_col="mean_abs_shap",
@@ -275,7 +281,8 @@ def maybe_run_shap_explanations(
             value_col="shap_value",
             label_col="feature",
             title=f"SHAP local explanation {local_id + 1}: {CLASS_NAME_MAP[predicted_class]}",
-            output_path=output_dir / f"shap_local_explanation_{local_id + 1}.png",
+            output_path=output_dir /
+            f"shap_local_explanation_{local_id + 1}.png",
             top_n=12,
         )
 
@@ -296,7 +303,8 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     X, y = prepare_classification_data(pd.read_csv(args.input))
-    X_train, X_test, y_train, y_test = chronological_split(X, y, args.test_size)
+    X_train, X_test, y_train, y_test = chronological_split(
+        X, y, args.test_size)
     X_fit, y_fit = sample_rows(X_train, y_train, args.train_sample_size)
 
     model = HistGradientBoostingClassifier(random_state=args.random_state)
@@ -326,7 +334,8 @@ def main() -> None:
             "importance_std": importance.importances_std,
         }
     ).sort_values("importance_mean", ascending=False)
-    importance_df.to_csv(output_dir / "classification_permutation_importance.csv", index=False)
+    importance_df.to_csv(
+        output_dir / "classification_permutation_importance.csv", index=False)
     save_bar_plot(
         importance_df,
         value_col="importance_mean",
@@ -368,7 +377,8 @@ def main() -> None:
         explanation.insert(2, "true_class", true_class)
         explanation.insert(3, "true_class_name", CLASS_NAME_MAP[true_class])
         explanation.insert(4, "predicted_class", predicted_class)
-        explanation.insert(5, "predicted_class_name", CLASS_NAME_MAP[predicted_class])
+        explanation.insert(5, "predicted_class_name",
+                           CLASS_NAME_MAP[predicted_class])
         explanation.insert(6, "predicted_probability", predicted_proba)
         local_rows.append(explanation)
 
@@ -385,7 +395,8 @@ def main() -> None:
         )
 
     local_df = pd.concat(local_rows, ignore_index=True)
-    local_df.to_csv(output_dir / "lime_style_local_explanations.csv", index=False)
+    local_df.to_csv(
+        output_dir / "lime_style_local_explanations.csv", index=False)
 
     shap_status = "SHAP not requested"
     if args.enable_shap:

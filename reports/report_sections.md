@@ -8,21 +8,21 @@ Veri zaman serisi yapısında olduğu için random split yerine chronological 80
 
 ## Full Classification Results
 
-| Model | Accuracy | Macro Precision | Macro Recall | Macro F1 | ROC-AUC | Training Time (sec) |
-|---|---:|---:|---:|---:|---:|---:|
-| HistGradientBoostingClassifier | 0.7795 | 0.7643 | 0.7760 | 0.7667 | 0.9661 | 21.70 |
-| RandomForestClassifier | 0.7773 | 0.7773 | 0.7544 | 0.7583 | 0.9649 | 46.35 |
-| GradientBoostingClassifier | 0.7646 | 0.7505 | 0.7586 | 0.7499 | 0.9625 | 357.63 |
-| LogisticRegression | 0.7049 | 0.7014 | 0.6570 | 0.6573 | 0.9410 | 10.69 |
-| ExtraTreesClassifier | 0.6941 | 0.7304 | 0.6270 | 0.6223 | 0.9441 | 32.15 |
+| Model                          | Accuracy | Macro Precision | Macro Recall | Macro F1 | ROC-AUC | Training Time (sec) |
+| ------------------------------ | -------: | --------------: | -----------: | -------: | ------: | ------------------: |
+| HistGradientBoostingClassifier |   0.7795 |          0.7643 |       0.7760 |   0.7667 |  0.9661 |               21.70 |
+| RandomForestClassifier         |   0.7773 |          0.7773 |       0.7544 |   0.7583 |  0.9649 |               46.35 |
+| GradientBoostingClassifier     |   0.7646 |          0.7505 |       0.7586 |   0.7499 |  0.9625 |              357.63 |
+| LogisticRegression             |   0.7049 |          0.7014 |       0.6570 |   0.6573 |  0.9410 |               10.69 |
+| ExtraTreesClassifier           |   0.6941 |          0.7304 |       0.6270 |   0.6223 |  0.9441 |               32.15 |
 
 Accuracy tek başına yeterli değildir çünkü sınıf dağılımı dengeli değildir. Özellikle `Hazardous` sınıfı test verisinin yaklaşık %4.49'unu oluşturduğu için macro precision, macro recall ve macro F1-score değerlendirmeye dahil edilmiştir. Macro metrikler her sınıfa eşit ağırlık verdiği için azınlık sınıflarındaki performansı daha görünür hale getirir.
 
 ## Which Output Is Used Where
 
-Bu projede `classification_experiments.py` ve `explainability_experiments.py` çıktıları farklı amaçlarla kullanılmıştır. `classification_experiments.py` ana deney dosyasıdır; model karşılaştırması, en iyi model seçimi, accuracy, precision, recall, F1-score, ROC-AUC, confusion matrix ve sınıf dağılımı bu çıktıdan alınır. Bu nedenle raporun Results bölümünde ana performans sonucu olarak `HistGradientBoostingClassifier | macro_f1 = 0.7667 | accuracy = 0.7795` değeri kullanılmalıdır.
+Bu projede `src/classification_experiments.py` ve `src/explainability_experiments.py` çıktıları farklı amaçlarla kullanılmıştır. `src/classification_experiments.py` ana deney dosyasıdır; model karşılaştırması, en iyi model seçimi, accuracy, precision, recall, F1-score, ROC-AUC, confusion matrix ve sınıf dağılımı bu çıktıdan alınır. Bu nedenle raporun Results bölümünde ana performans sonucu olarak `HistGradientBoostingClassifier | macro_f1 = 0.7667 | accuracy = 0.7795` değeri kullanılmalıdır.
 
-`explainability_experiments.py --enable-shap` komutu ise yeni bir model karşılaştırması yapmak için değil, seçilen modelin kararlarını açıklamak için kullanılmıştır. Bu dosya `HistGradientBoostingClassifier` modelini açıklanabilirlik amacıyla yeniden eğitir ve permutation importance, LIME-style local explanations ve SHAP çıktıları üretir. Buradaki test macro F1 = 0.7621 değeri explainability için eğitilen açıklama modelinin performans kontrolüdür; ana classification sonucu yerine yazılmamalıdır.
+`src/explainability_experiments.py --enable-shap` komutu ise yeni bir model karşılaştırması yapmak için değil, seçilen modelin kararlarını açıklamak için kullanılmıştır. Bu dosya `HistGradientBoostingClassifier` modelini açıklanabilirlik amacıyla yeniden eğitir ve permutation importance, LIME-style local explanations ve SHAP çıktıları üretir. Buradaki test macro F1 = 0.7621 değeri explainability için eğitilen açıklama modelinin performans kontrolüdür; ana classification sonucu yerine yazılmamalıdır.
 
 Kısaca raporda kullanım şu şekilde olmalıdır:
 
@@ -69,13 +69,13 @@ LOSO sonuçları istasyon bazlı genellenebilirliği göstermektedir. Sınıflan
 Full validasyon koşusu için kullanılan komut:
 
 ```powershell
-python validation_experiments.py --output-dir results/validation --cv-splits 5 --loso-max-train-rows 120000
+python src/validation_experiments.py --output-dir results/validation --cv-splits 5 --loso-max-train-rows 120000
 ```
 
 Tam LOSO deneyinde eğitim süresini sınırlamamak için şu komut kullanılabilir; ancak bu belirgin şekilde daha uzun sürebilir:
 
 ```powershell
-python validation_experiments.py --output-dir results/validation_full --cv-splits 5 --loso-max-train-rows 0
+python src/validation_experiments.py --output-dir results/validation_full --cv-splits 5 --loso-max-train-rows 0
 ```
 
 ## Data Leakage Explanation

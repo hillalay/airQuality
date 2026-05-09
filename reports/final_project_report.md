@@ -83,11 +83,11 @@ SHAP was used to provide both global feature importance and local explanations s
 
 For PM2.5 forecasting, Random Forest Regressor achieved the best baseline performance across all tested horizons:
 
-| Horizon | Best Model | RMSE | MAE | R2 |
-|---|---|---:|---:|---:|
-| t+1 | Random Forest Regressor | 20.100 | 11.069 | 0.944 |
-| t+8 | Random Forest Regressor | 44.668 | 28.401 | 0.724 |
-| t+24 | Random Forest Regressor | 47.822 | 32.567 | 0.683 |
+| Horizon | Best Model              |   RMSE |    MAE |    R2 |
+| ------- | ----------------------- | -----: | -----: | ----: |
+| t+1     | Random Forest Regressor | 20.100 | 11.069 | 0.944 |
+| t+8     | Random Forest Regressor | 44.668 | 28.401 | 0.724 |
+| t+24    | Random Forest Regressor | 47.822 | 32.567 | 0.683 |
 
 Feature selection made the model simpler but slightly worsened RMSE. Therefore, the full baseline feature set produced the strongest predictive performance.
 
@@ -95,13 +95,13 @@ Feature selection made the model simpler but slightly worsened RMSE. Therefore, 
 
 The best classification model was HistGradientBoostingClassifier:
 
-| Model | Accuracy | Macro Precision | Macro Recall | Macro F1 | ROC-AUC |
-|---|---:|---:|---:|---:|---:|
-| HistGradientBoostingClassifier | 0.7795 | 0.7643 | 0.7760 | 0.7667 | 0.9661 |
-| RandomForestClassifier | 0.7773 | 0.7773 | 0.7544 | 0.7583 | 0.9649 |
-| GradientBoostingClassifier | 0.7646 | 0.7505 | 0.7586 | 0.7499 | 0.9625 |
-| LogisticRegression | 0.7049 | 0.7014 | 0.6570 | 0.6573 | 0.9410 |
-| ExtraTreesClassifier | 0.6941 | 0.7304 | 0.6270 | 0.6223 | 0.9441 |
+| Model                          | Accuracy | Macro Precision | Macro Recall | Macro F1 | ROC-AUC |
+| ------------------------------ | -------: | --------------: | -----------: | -------: | ------: |
+| HistGradientBoostingClassifier |   0.7795 |          0.7643 |       0.7760 |   0.7667 |  0.9661 |
+| RandomForestClassifier         |   0.7773 |          0.7773 |       0.7544 |   0.7583 |  0.9649 |
+| GradientBoostingClassifier     |   0.7646 |          0.7505 |       0.7586 |   0.7499 |  0.9625 |
+| LogisticRegression             |   0.7049 |          0.7014 |       0.6570 |   0.6573 |  0.9410 |
+| ExtraTreesClassifier           |   0.6941 |          0.7304 |       0.6270 |   0.6223 |  0.9441 |
 
 The test class distribution was imbalanced. For example, the Hazardous class represented approximately 4.49% of the test set. Therefore, macro precision, macro recall, and macro F1-score were used in addition to accuracy.
 
@@ -116,12 +116,12 @@ The Hazardous class achieved high recall: 3,488 out of 3,701 Hazardous test obse
 TimeSeriesSplit cross-validation was used for classification. The fold-level macro F1-scores were:
 
 | Fold | Macro F1 |
-|---:|---:|
-| 1 | 0.6308 |
-| 2 | 0.6999 |
-| 3 | 0.6789 |
-| 4 | 0.7142 |
-| 5 | 0.7703 |
+| ---: | -------: |
+|    1 |   0.6308 |
+|    2 |   0.6999 |
+|    3 |   0.6789 |
+|    4 |   0.7142 |
+|    5 |   0.7703 |
 
 The classification overfitting check produced train macro F1 = 0.7894 and test macro F1 = 0.7653. The gap is relatively small, suggesting that the model does not show severe overfitting.
 
@@ -147,9 +147,9 @@ The study satisfies the core requirements of the Artificial Intelligence course 
 
 Important files to upload with the project:
 
-- Original station CSV files: `PRSA_Data_*.csv`
-- Processed datasets: `air_quality_all_clean_encoded.csv`, `air_quality_with_classes.csv`
-- Code: `modeling_experiments.py`, `classification_experiments.py`, `validation_experiments.py`, `explainability_experiments.py`, `pm25_air_quality_classes.py`
+- Original station CSV files: `data/raw/PRSA_Data_*.csv`
+- Processed datasets: `data/processed/air_quality_all_clean_encoded.csv`, `data/processed/air_quality_with_classes.csv`
+- Code: `src/modeling_experiments.py`, `src/classification_experiments.py`, `src/validation_experiments.py`, `src/explainability_experiments.py`, `src/pm25_air_quality_classes.py`
 - Results: `model_results_full/`, `results/classification/`, `results/validation/`, `results/explainability/`
 - Visualizations: `pm25_distribution.png`, `hourly_pm25.png`, `monthly_pm25.png`, `station_pm25.png`, `correlation_matrix.png`
 - Report: `final_project_report.md`, `report_sections.md`

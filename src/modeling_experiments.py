@@ -16,12 +16,15 @@ import numpy as np
 import argparse
 import math
 import sys
+import time
 from pathlib import Path
 
 LOCAL_DEPS = Path(__file__).resolve().parent.parent / ".pydeps"
 if LOCAL_DEPS.exists():
     
     sys.path.append(str(LOCAL_DEPS))
+
+from runtime_reporting import save_runtime_summary_and_plot
 
 
 HORIZONS = (1, 8, 24)
@@ -181,7 +184,7 @@ def run_model(
     y_train: pd.Series,
     X_test: pd.DataFrame,
     svr_max_train_samples: int,
-) -> tuple[Pipeline, np.ndarray, int]:
+) -> tuple[Pipeline, np.ndarray, int, float]:
     pipeline = clone(base_pipeline)
     train_count = len(X_train)
 
@@ -196,10 +199,12 @@ def run_model(
         X_fit = X_train
         y_fit = y_train
 
+    runtime_start = time.perf_counter()
     pipeline.fit(X_fit, y_fit)
     # Modeli eğittikten sonra aynı fonksiyonda test tahminini de alıyorum; ana döngü daha temiz kalıyor.
     predictions = pipeline.predict(X_test)
-    return pipeline, predictions, train_count
+    runtime_seconds = time.perf_counter() - runtime_start
+    return pipeline, predictions, train_count, runtime_seconds
 
 
 def select_features(
@@ -385,7 +390,7 @@ def main() -> None:
 
         for model_name, pipeline in model_specs.items():
             # Önce tüm özelliklerle modeli deniyorum.
-            trained_model, predictions, train_count = run_model(
+            trained_model, predictions, train_count, runtime_seconds = run_model(
                 pipeline,
                 model_name,
                 X_train,
@@ -402,12 +407,18 @@ def main() -> None:
                     "model": model_name,
                     "train_rows": train_count,
                     "test_rows": len(X_test),
+                    "runtime_seconds": float(runtime_seconds),
                     **metrics,
                 }
             )
 
             # Sonra aynı modeli sadece seçilen özelliklerle tekrar çalıştırıyorum.
-            trained_selected, selected_predictions, selected_train_count = run_model(
+            (
+                trained_selected,
+                selected_predictions,
+                selected_train_count,
+                selected_runtime_seconds,
+            ) = run_model(
                 pipeline,
                 model_name,
                 X_train_sel,
@@ -426,6 +437,7 @@ def main() -> None:
                     "train_rows": selected_train_count,
                     "test_rows": len(X_test_sel),
                     "selected_feature_count": X_train_sel.shape[1],
+                    "runtime_seconds": float(selected_runtime_seconds),
                     **selected_metrics,
                 }
             )
@@ -480,6 +492,7 @@ def main() -> None:
         output_dir / "feature_selection_comparison.csv", index=False)
     selection_df.to_csv(output_dir / "selected_features.csv", index=False)
     importance_df.to_csv(output_dir / "feature_importance.csv", index=False)
+    save_runtime_summary_and_plot(extra_result_dirs=[output_dir])
 
     report_text = build_report(
         dataset_name=data_path.name,

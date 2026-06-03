@@ -27,6 +27,8 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from runtime_reporting import save_runtime_summary_and_plot
+
 CLASS_NAME_MAP = {
     0: "Good",
     1: "Moderate",
@@ -261,6 +263,7 @@ def run_experiments(
         test_start = time.perf_counter()
         y_pred = pipeline.predict(X_test)
         testing_time = time.perf_counter() - test_start
+        runtime_seconds = training_time + testing_time
 
         # Macro metrikler her sınıfa eşit davranıyor, weighted metrikler ise sınıf büyüklüklerini hesaba katıyor.
         accuracy = accuracy_score(y_test, y_pred)
@@ -331,6 +334,7 @@ def run_experiments(
                 "test_rows": int(len(X_test)),
                 "training_time_sec": float(training_time),
                 "testing_time_sec": float(testing_time),
+                "runtime_seconds": float(runtime_seconds),
                 "accuracy": float(accuracy),
                 "macro_precision": float(macro_precision),
                 "macro_recall": float(macro_recall),
@@ -388,6 +392,7 @@ def main() -> None:
 
     results_path = output_dir / "classification_results.csv"
     results_df.to_csv(results_path, index=False)
+    save_runtime_summary_and_plot(extra_result_dirs=[output_dir])
 
     best_row = results_df.iloc[0]
     # En iyi modeli macro F1'a göre seçiyorum, çünkü sınıflar dengesiz olunca accuracy tek başına yanıltabiliyor.

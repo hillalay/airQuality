@@ -1,0 +1,36 @@
+model,task_type,horizon,experiment_name,main_metric_name,main_metric_value,runtime_seconds
+GradientBoostingClassifier,classification,,classification,macro_f1,0.7499167634634841,476.1796245999867
+RandomForestClassifier,classification,,classification,macro_f1,0.7583318857071865,60.8397052999353
+ExtraTreesClassifier,classification,,classification,macro_f1,0.622276961263771,36.87810259999242
+HistGradientBoostingClassifier,classification,,classification,macro_f1,0.7667093741815081,22.499751599971205
+LogisticRegression,classification,,classification,macro_f1,0.6572607095566396,11.269804900046438
+Random Forest Regressor,regression,1,model_results_baseline_t+1,RMSE,18.844325197233488,27.74920799999927
+Gradient Boosting Regressor,regression,1,model_results_baseline_t+1,RMSE,18.79820465440985,8.65346639999916
+SVR,regression,1,model_results_baseline_t+1,RMSE,33.81319108322768,8.522396700000172
+Decision Tree Regressor,regression,1,model_results_baseline_t+1,RMSE,21.42717677951017,0.1727553000000625
+Linear Regression,regression,1,model_results_baseline_t+1,RMSE,18.78531657912733,0.0878733000008651
+Random Forest Regressor,regression,24,model_results_baseline_t+24,RMSE,75.91111000368123,18.295756499999698
+Gradient Boosting Regressor,regression,24,model_results_baseline_t+24,RMSE,73.1898831165657,6.446040599999833
+SVR,regression,24,model_results_baseline_t+24,RMSE,76.81067143953175,6.21305349999966
+Decision Tree Regressor,regression,24,model_results_baseline_t+24,RMSE,94.9544504702429,0.1562888999997085
+Linear Regression,regression,24,model_results_baseline_t+24,RMSE,73.13852450639739,0.0449563999991369
+Random Forest Regressor,regression,8,model_results_baseline_t+8,RMSE,57.5505361703853,19.290133200000128
+Gradient Boosting Regressor,regression,8,model_results_baseline_t+8,RMSE,56.08107040415368,6.381636500000241
+SVR,regression,8,model_results_baseline_t+8,RMSE,61.00508445622269,6.0439989999995305
+Decision Tree Regressor,regression,8,model_results_baseline_t+8,RMSE,70.97227837194724,0.1705361000003904
+Linear Regression,regression,8,model_results_baseline_t+8,RMSE,58.48608428455713,0.0560089000009611
+Random Forest Regressor,regression,1,model_results_selected_t+1,RMSE,19.07189365905824,21.661789599998883
+SVR,regression,1,model_results_selected_t+1,RMSE,31.8190707246822,7.465743599999769
+Gradient Boosting Regressor,regression,1,model_results_selected_t+1,RMSE,18.92398666432698,6.791471900000033
+Decision Tree Regressor,regression,1,model_results_selected_t+1,RMSE,21.7686361440617,0.1544188999996549
+Linear Regression,regression,1,model_results_selected_t+1,RMSE,18.85750608962375,0.0188087999995332
+Random Forest Regressor,regression,24,model_results_selected_t+24,RMSE,75.28813286504588,14.632170400000176
+Gradient Boosting Regressor,regression,24,model_results_selected_t+24,RMSE,73.0434527784216,5.098731300000509
+SVR,regression,24,model_results_selected_t+24,RMSE,74.71331614208934,5.000175999999556
+Decision Tree Regressor,regression,24,model_results_selected_t+24,RMSE,89.94343016815012,0.1232037999998283
+Linear Regression,regression,24,model_results_selected_t+24,RMSE,73.52455419746722,0.0176855999998224
+Random Forest Regressor,regression,8,model_results_selected_t+8,RMSE,60.06595572913663,14.436820900000384
+SVR,regression,8,model_results_selected_t+8,RMSE,61.10913352160545,5.063543899999786
+Gradient Boosting Regressor,regression,8,model_results_selected_t+8,RMSE,58.376252384286985,5.053846700000577
+Decision Tree Regressor,regression,8,model_results_selected_t+8,RMSE,70.00383261705446,0.1375802999991719
+Linear Regression,regression,8,model_results_selected_t+8,RMSE,59.20096854033193,0.0249487999990378

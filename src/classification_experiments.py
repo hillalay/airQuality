@@ -36,12 +36,14 @@ CLASS_NAME_MAP = {
     5: "Hazardous",
 }
 
-# IMPORTANT: These columns must not be used as model features.
-# PM2.5 directly creates air_quality_label, so keeping it would cause data leakage.
+# Sayısal etiketleri raporda okunur sınıf adlarına çevirmek için tutuyorum.
+# bu kolonları model girdisi olarak kullanmamalıyız.
+# Çünkü air_quality_label zaten PM2.5'ten geliyor; kalırsa modele cevabı göstermiş oluruz.
 LEAKAGE_COLUMNS = ["PM2.5", "air_quality_class", "air_quality_label"]
 
 
 def parse_args() -> argparse.Namespace:
+    # Komut satırından gelen ayarları burada topluyorum; böylece deneyi tekrar çalıştırmak kolay oluyor.
     parser = argparse.ArgumentParser(
         description="Run PM2.5-derived air quality classification experiments."
     )
@@ -84,19 +86,19 @@ def parse_args() -> argparse.Namespace:
 
 def detect_temporal_sort_columns(df: pd.DataFrame) -> list[str]:
     """
-    Decide how to sort rows chronologically.
+    Satırları zamana göre nasıl sıralayacağımı burada seçiyorum.
 
-    Priority:
-    1) If classic time-part columns exist (year, month, day, hour), use them.
-    2) Else look for datetime-like columns and use the first parseable one.
-    3) Else return empty list and keep current row order.
+    Önce year/month/day/hour gibi klasik kolonlara bakıyorum.
+    Onlar yoksa date/time gibi görünen kolonları deniyorum.
+    Hiçbiri olmazsa mevcut sırayı zaman sırası kabul ediyorum.
     """
     ordered_time_parts = ["year", "month", "day", "hour", "minute", "second"]
     present_time_parts = [
         col for col in ordered_time_parts if col in df.columns]
+        #Dataset içinde hangileri varsa onları seçiyor.
 
     if present_time_parts:
-        return present_time_parts
+        return present_time_parts  #Eğer year, month, day, hour varsa bunları kullanıyor.
 
     datetime_keywords = ("date", "time", "timestamp", "datetime")
     candidate_cols = [
@@ -117,11 +119,13 @@ def chronological_train_test_split(
     y: pd.Series,
     test_size: float,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    split_idx = int(len(X) * (1.0 - test_size))
-    return X.iloc[:split_idx], X.iloc[split_idx:], y.iloc[:split_idx], y.iloc[split_idx:]
+    # Rastgele bölmek yerine ilk kısmı eğitim, son kısmı test yapıyorum 
+    split_idx = int(len(X) * (1.0 - test_size)) #Train-test ayrım noktasını buluyor.
+    return X.iloc[:split_idx], X.iloc[split_idx:], y.iloc[:split_idx], y.iloc[split_idx:]  #Veriyi kronolojik olarak ayırıyor.
 
 
 def build_class_distribution(y_true: pd.Series, y_pred: np.ndarray) -> pd.DataFrame:
+    # Gerçekteki sınıf dağılımı ile modelin tahmin ettiği dağılımı karşılaştırmak için.
     true_counts = y_true.value_counts()
     pred_counts = pd.Series(y_pred).value_counts()
     total_true = len(y_true)
@@ -144,21 +148,22 @@ def build_class_distribution(y_true: pd.Series, y_pred: np.ndarray) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
-def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
-    numeric_columns = X.select_dtypes(include=[np.number]).columns.tolist()
+def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer: # feature’ları modele uygun hale getiriyor.
+    
+    numeric_columns = X.select_dtypes(include=[np.number]).columns.tolist() #sayısal kolonları buluyor
     categorical_columns = [
-        col for col in X.columns if col not in numeric_columns]
+        col for col in X.columns if col not in numeric_columns] #kategorik kolonları buluyor
 
     numeric_pipeline = Pipeline(
         steps=[
-            ("imputer", SimpleImputer(strategy="median")),
+            ("imputer", SimpleImputer(strategy="median")),#Eksik sayısal değerleri medyanla dolduruyor.
             ("scaler", StandardScaler()),
         ]
     )
 
     categorical_pipeline = Pipeline(
         steps=[
-            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("imputer", SimpleImputer(strategy="most_frequent")), #Eksik kategorik değerleri en sık görülen değerle dolduruyor.
             ("onehot", OneHotEncoder(handle_unknown="ignore")),
         ]
     )
@@ -172,7 +177,7 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     )
 
 
-def run_experiments(
+def run_experiments(  
     df: pd.DataFrame,
     output_dir: Path,
     test_size: float,
@@ -184,32 +189,37 @@ def run_experiments(
         raise ValueError(
             "The target column 'air_quality_label' was not found in the dataset.")
 
-    # Sort by time columns when available; otherwise keep the current row order.
+    # Zaman kolonları varsa sıraya sokuyorum, yoksa dosyadaki mevcut sırayı koruyorum.
     sort_columns = detect_temporal_sort_columns(df)
     if sort_columns:
         print(f"Chronological split enabled. Sorting by: {sort_columns}")
         df = df.sort_values(sort_columns).reset_index(drop=True)
     else:
+        # Tarih kolonu bulamazsam da çalışmayı durdurmuyorum elimdeki sırayı zaman akışı gibi kabul ediyorum.
         print(
             "No explicit datetime column found. Using current row order as time sequence.")
 
+    # Hedef kolonunu ayrı alıyorum bundan sonrası sadece modeli besleyecek özelliklerle devam ediyor.
     y = df["air_quality_label"].copy()
 
-    # Remove leakage columns from features before training.
+    # Eğitime geçmeden önce data leakage yapabilecek kolonları feature'dan çıkarıyorum.
     feature_drop_columns = [
         col for col in LEAKAGE_COLUMNS if col in df.columns]
     X = df.drop(columns=feature_drop_columns)
 
     bool_cols = X.select_dtypes(include=["bool"]).columns.tolist()
     if bool_cols:
+        # Bazı modeller bool değerleri sevmediği için True/False'u 1/0'a çeviriyorum.
         print(f"Converting boolean feature columns to 0/1: {bool_cols}")
         X[bool_cols] = X[bool_cols].astype(int)
 
     X_train, X_test, y_train, y_test = chronological_train_test_split(
         X, y, test_size=test_size)
 
+    # Ön işleyiciyi sadece eğitim verisine göre kuruyorum test verisinden bilgi sızmasın.
     preprocessor = build_preprocessor(X_train)
 
+    
     models = {
         "LogisticRegression": LogisticRegression(max_iter=2000, n_jobs=None),
         "RandomForestClassifier": RandomForestClassifier(
@@ -233,6 +243,7 @@ def run_experiments(
     results_rows: list[dict[str, float | str | None]] = []
 
     for model_name, model in models.items():
+        # Aynı veriyle modelleri tek tek deniyorum sonuçları karşılaştırmak için.
         print(f"\nRunning model: {model_name}")
 
         pipeline = Pipeline(
@@ -244,12 +255,14 @@ def run_experiments(
 
         train_start = time.perf_counter()
         pipeline.fit(X_train, y_train)
-        training_time = time.perf_counter() - train_start
+        training_time = time.perf_counter() - train_start #Model eğitiliyor ve eğitim süresi ölçülüyor.
 
+        # Tahmin süresini de ölçüyorum; bazı modeller iyi sonuç verse bile çok yavaş olabilir.
         test_start = time.perf_counter()
         y_pred = pipeline.predict(X_test)
         testing_time = time.perf_counter() - test_start
 
+        # Macro metrikler her sınıfa eşit davranıyor, weighted metrikler ise sınıf büyüklüklerini hesaba katıyor.
         accuracy = accuracy_score(y_test, y_pred)
         macro_precision = precision_score(
             y_test, y_pred, average="macro", zero_division=0)
@@ -267,6 +280,7 @@ def run_experiments(
 
         roc_auc_value: float | None = None
         try:
+            # Model olasılık üretebiliyorsa ROC-AUC'u da hesaplıyorum; üretemezse boş bırakıyorum.
             if hasattr(pipeline, "predict_proba"):
                 y_proba = pipeline.predict_proba(X_test)
                 roc_auc_value = float(
@@ -280,7 +294,7 @@ def run_experiments(
         except Exception:
             roc_auc_value = None
 
-        # Save confusion matrix to CSV.
+        # Karışıklık matrisini CSV olarak kaydediyorum.
         label_order = sorted(CLASS_NAME_MAP.keys())
         cm = confusion_matrix(y_test, y_pred, labels=label_order)
         cm_df = pd.DataFrame(
@@ -291,7 +305,7 @@ def run_experiments(
         cm_df.to_csv(
             output_dir / f"confusion_matrix_{model_name}.csv", index=True)
 
-        # Save classification report to TXT.
+        # Sınıflandırma raporunu TXT olarak kaydediyorum.
         class_report = classification_report(
             y_test,
             y_pred,
@@ -309,7 +323,7 @@ def run_experiments(
             output_dir / f"class_distribution_{model_name}.csv", index=False
         )
 
-        # Save metrics row.
+        # Bu modelin metrik satırını listeye ekliyorum.
         results_rows.append(
             {
                 "model": model_name,
@@ -328,9 +342,10 @@ def run_experiments(
             }
         )
 
-        # Save feature importance for each tree model.
+        # Ağaç tabanlı modeller için feature importance kaydediyorum.
         if model_name in {"RandomForestClassifier", "ExtraTreesClassifier"}:
-            model_step = pipeline.named_steps["model"]
+            model_step = pipeline.named_steps["model"] #Modelin hangi feature’ları daha önemli gördüğünü alıyor.
+            
             preprocess_step = pipeline.named_steps["preprocess"]
             transformed_feature_names = preprocess_step.get_feature_names_out()
 
@@ -351,6 +366,7 @@ def run_experiments(
 
 
 def main() -> None:
+    # Dosya çalıştırılınca bütün akışı buradan başlatıyorum.
     args = parse_args()
 
     input_path = Path(args.input)
@@ -374,6 +390,7 @@ def main() -> None:
     results_df.to_csv(results_path, index=False)
 
     best_row = results_df.iloc[0]
+    # En iyi modeli macro F1'a göre seçiyorum, çünkü sınıflar dengesiz olunca accuracy tek başına yanıltabiliyor.
     print("\nBest model by macro F1-score:")
     print(
         f"{best_row['model']} | macro_f1={best_row['macro_f1']:.4f} | "
@@ -387,10 +404,12 @@ def main() -> None:
         f"class_distribution_{best_model_name}.csv"
 
     if best_report_path.exists():
+        # En iyi modelin detaylı raporunu terminale de basıyorum ki dosyayı açmadan hızlıca görebileyim.
         print("\nClassification report for best model:")
         print(best_report_path.read_text(encoding="utf-8"))
 
     if best_distribution_path.exists():
+        # Model sınıfları dengesiz mi tahmin etmiş, onu da ekranda kontrol ediyorum.
         print("\nActual vs predicted class distribution for best model:")
         print(pd.read_csv(best_distribution_path).to_string(index=False))
 

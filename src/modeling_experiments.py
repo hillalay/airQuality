@@ -20,6 +20,7 @@ from pathlib import Path
 
 LOCAL_DEPS = Path(__file__).resolve().parent.parent / ".pydeps"
 if LOCAL_DEPS.exists():
+    
     sys.path.append(str(LOCAL_DEPS))
 
 
@@ -27,8 +28,10 @@ HORIZONS = (1, 8, 24)
 TARGET_COLUMN = "PM2.5"
 OUTPUT_DIRNAME = "model_results"
 
+# Bu projede kısa, orta ve biraz daha uzun vadeli tahmini aynı anda deniyorum.
 
 def parse_args() -> argparse.Namespace:
+    # Deney ayarlarını terminalden değiştirebilmek için argümanları burada topluyorum.
     parser = argparse.ArgumentParser(
         description="Run PM2.5 multi-horizon regression experiments."
     )
@@ -64,47 +67,57 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_dataset(csv_path: Path) -> pd.DataFrame:
+    # Veriyi okuyup modele gitmeden önce küçük temizlik ve zaman sıralamasını burada yapıyorum.
     df = pd.read_csv(csv_path)
     if "No" in df.columns:
+        # "No" sadece satır numarası gibi duruyor, modele bilgi katmadığı için çıkarıyorum.
         df = df.drop(columns=["No"])
 
     bool_cols = df.select_dtypes(include=["bool"]).columns.tolist()
     if bool_cols:
+        # True/False kolonları model tarafında sorun çıkarmasın diye 1/0 yapıyorum.
         df[bool_cols] = df[bool_cols].astype(int)
 
     sort_cols = [col for col in ["year", "month",
                                  "day", "hour"] if col in df.columns]
     station_cols = [col for col in df.columns if col.startswith("station_")]
     if station_cols:
+        # İstasyon bilgisi one-hot geldiyse önce istasyona, sonra zamana göre sıralıyorum.
         df["_station_group"] = df[station_cols].idxmax(axis=1)
         df = df.sort_values(["_station_group", *sort_cols]
                             ).reset_index(drop=True)
     elif sort_cols:
+        # İstasyon yoksa eldeki zaman kolonlarıyla kronolojik sırayı kuruyorum.
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
     return df
 
 
 def add_targets(df: pd.DataFrame, horizons: tuple[int, ...]) -> pd.DataFrame:
+    # PM2.5'in 1, 8 ve 24 saat sonrasını ayrı hedef kolonları olarak hazırlıyorum.
     station_group = "_station_group" if "_station_group" in df.columns else None
     result = df.copy()
 
-    for horizon in horizons:
+    for horizon in horizons:  #Her tahmin ufku için yeni target kolonu oluşturuyor.
         target_name = f"target_t_plus_{horizon}"
         if station_group:
+            
             result[target_name] = result.groupby(
-                station_group)[TARGET_COLUMN].shift(-horizon)
+                station_group)[TARGET_COLUMN].shift(-horizon) #Her istasyon içinde PM2.5 değerini ileri kaydırıyor.
         else:
+            # İstasyon bilgisi yoksa tüm veri tek zaman çizgisiymiş gibi hedefi kaydırıyorum.
             result[target_name] = result[TARGET_COLUMN].shift(-horizon)
 
     return result
 
 
 def build_model_specs(random_state: int = 42) -> dict[str, Pipeline]:
+    # Karşılaştıracağım regresyon modellerini tek bir yerde hazırlıyorum.
     scaled_features = ["Linear Regression", "SVR"]
     specs: dict[str, Pipeline] = {}
 
     estimators = {
+        # basit doğrusal modelden ağaç tabanlı modellere kadar bakıyoruz.
         "Linear Regression": LinearRegression(),
         "Decision Tree Regressor": DecisionTreeRegressor(
             max_depth=12, min_samples_leaf=5, random_state=random_state
@@ -124,6 +137,7 @@ def build_model_specs(random_state: int = 42) -> dict[str, Pipeline]:
 
     for model_name, estimator in estimators.items():
         if model_name in scaled_features:
+            # Linear Regression ve SVR ölçekten etkileniyor, o yüzden önce StandardScaler koyuyorum.
             specs[model_name] = Pipeline(
                 [
                     (
@@ -145,16 +159,18 @@ def build_model_specs(random_state: int = 42) -> dict[str, Pipeline]:
 def chronological_split(
     X: pd.DataFrame, y: pd.Series, test_size: float
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    # Gelecek veriyi eğitime sızdırmamak (data leakage) için bölmeyi zaman sırasına göre yapıyorum.
     split_idx = int(len(X) * (1 - test_size))
     return X.iloc[:split_idx], X.iloc[split_idx:], y.iloc[:split_idx], y.iloc[split_idx:]
 
 
 def evaluate_predictions(y_true: pd.Series, y_pred: np.ndarray) -> dict[str, float]:
-    mse = mean_squared_error(y_true, y_pred)
+    # Tahminleri üç temel regresyon metriğiyle özetliyorum.
+    mse = mean_squared_error(y_true, y_pred)  #Ortalama kare hatayı hesaplıyor.
     return {
-        "MAE": float(mean_absolute_error(y_true, y_pred)),
-        "RMSE": float(math.sqrt(mse)),
-        "R2": float(r2_score(y_true, y_pred)),
+        "MAE": float(mean_absolute_error(y_true, y_pred)), #Ortalama mutlak hata.
+        "RMSE": float(math.sqrt(mse)), #Büyük hataları daha fazla cezalandıran metrik.
+        "R2": float(r2_score(y_true, y_pred)), #Modelin varyansı ne kadar açıkladığını gösterir.
     }
 
 
@@ -170,6 +186,7 @@ def run_model(
     train_count = len(X_train)
 
     if model_name == "SVR" and len(X_train) > svr_max_train_samples:
+        # SVR büyük veride çok yavaşladığı için eğitim satırını kontrollü şekilde azaltıyorum.
         sampled_index = np.linspace(
             0, len(X_train) - 1, svr_max_train_samples, dtype=int)
         X_fit = X_train.iloc[sampled_index]
@@ -180,6 +197,7 @@ def run_model(
         y_fit = y_train
 
     pipeline.fit(X_fit, y_fit)
+    # Modeli eğittikten sonra aynı fonksiyonda test tahminini de alıyorum; ana döngü daha temiz kalıyor.
     predictions = pipeline.predict(X_test)
     return pipeline, predictions, train_count
 
@@ -187,6 +205,7 @@ def run_model(
 def select_features(
     X_train: pd.DataFrame, y_train: pd.Series, X_test: pd.DataFrame, top_k: int
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    # Mutual information ile hedefe en çok bilgi taşıyan kolonları seçiyorum.
     selector = SelectKBest(score_func=mutual_info_regression,
                            k=min(top_k, X_train.shape[1]))
     selector.fit(X_train, y_train)
@@ -201,6 +220,7 @@ def select_features(
     ).sort_values(["selected", "score"], ascending=[False, False])
 
     selected_columns = selected.loc[selected["selected"], "feature"].tolist()
+    # Eğitim ve test tarafında aynı seçilmiş kolonları kullanıyorum 
     return X_train[selected_columns], X_test[selected_columns], selected
 
 
@@ -211,6 +231,7 @@ def compute_feature_importance(
     horizon: int,
     model_name: str,
 ) -> pd.DataFrame:
+    # En iyi modelin hangi kolonlara daha çok yaslandığını permutation importance ile ölçüyorum.
     sample_size = min(len(X_test), 3000)
     sample_index = np.linspace(0, len(X_test) - 1, sample_size, dtype=int)
     X_sample = X_test.iloc[sample_index]
@@ -244,6 +265,7 @@ def build_report(
     feature_rankings: dict[int, pd.DataFrame],
     importance_df: pd.DataFrame,
 ) -> str:
+    # CSV sonuçlarından rapora koymalık kısa bir metin taslağı üretiyorum.
     lines: list[str] = []
     lines.append("# Models / Experimental Results / Comparison")
     lines.append("")
@@ -319,6 +341,7 @@ def build_report(
 
 
 def main() -> None:
+    # Bütün regresyon deneyini buradan yürütüyorum targetları kur, modelleri dene, sonuçları yaz.
     args = parse_args()
     data_path = Path(args.data)
     output_dir = Path(args.output_dir)
@@ -341,6 +364,7 @@ def main() -> None:
     feature_rankings: dict[int, pd.DataFrame] = {}
 
     for horizon in HORIZONS:
+        # Her tahmin ufku için aynı deneyi ayrı ayrı yapıyorum.
         target_name = f"target_t_plus_{horizon}"
         horizon_df = df.dropna(subset=[target_name]).copy()
         X = horizon_df[feature_columns]
@@ -360,6 +384,7 @@ def main() -> None:
                                     pd.DataFrame, pd.Series] | None = None
 
         for model_name, pipeline in model_specs.items():
+            # Önce tüm özelliklerle modeli deniyorum.
             trained_model, predictions, train_count = run_model(
                 pipeline,
                 model_name,
@@ -381,6 +406,7 @@ def main() -> None:
                 }
             )
 
+            # Sonra aynı modeli sadece seçilen özelliklerle tekrar çalıştırıyorum.
             trained_selected, selected_predictions, selected_train_count = run_model(
                 pipeline,
                 model_name,
@@ -422,6 +448,7 @@ def main() -> None:
 
     comparison_rows: list[dict[str, object]] = []
     for horizon in HORIZONS:
+        # Baseline ile feature selection sonrası en iyi sonuçları yan yana koyuyorum.
         baseline_best = baseline_df[baseline_df["horizon"] == horizon].iloc[0]
         selected_best = selected_df[selected_df["horizon"] == horizon].iloc[0]
         comparison_rows.append(
@@ -436,6 +463,7 @@ def main() -> None:
         )
 
         model_name, trained_model, X_test_sel, y_test = trained_selected_models[horizon]
+        # Her horizon için en iyi seçilmiş modelin feature importance tablosunu ayrıca çıkarıyorum.
         importance_tables.append(
             compute_feature_importance(
                 trained_model, X_test_sel, y_test, horizon=horizon, model_name=model_name
@@ -447,6 +475,7 @@ def main() -> None:
 
     baseline_df.to_csv(output_dir / "baseline_metrics.csv", index=False)
     selected_df.to_csv(output_dir / "selected_metrics.csv", index=False)
+    # Sonuçları parça parça CSV'ye yazıyorum; raporda hangi tablo lazımsa direkt oradan alınabilir.
     comparison_df.to_csv(
         output_dir / "feature_selection_comparison.csv", index=False)
     selection_df.to_csv(output_dir / "selected_features.csv", index=False)

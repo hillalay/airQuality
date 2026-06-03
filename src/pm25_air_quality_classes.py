@@ -5,10 +5,10 @@ from typing import Any
 
 import pandas as pd
 
-# Change this variable if your PM2.5 column name is different.
+# PM2.5 sütununun adı farklıysa burayı değiştirmen yeterli.
 PM25_COLUMN = "PM2.5"
 
-# AQI-like PM2.5 categories based on health impact ranges.
+# Sağlık etkisi aralıklarına göre AQI benzeri PM2.5 sınıfları.
 CLASS_LABEL_MAP = {
     "Good": 0,
     "Moderate": 1,
@@ -20,12 +20,14 @@ CLASS_LABEL_MAP = {
 
 
 def pm25_to_air_quality_class(pm25_value: Any) -> str | None:
-    """Convert a PM2.5 numeric value to an AQI-like air quality class."""
+    """PM2.5 değerini AQI benzeri hava kalitesi sınıfına çeviriyorum."""
     if pd.isna(pm25_value):
+        # Değer boşsa sınıf uydurmuyorum, direkt boş bırakıyorum.
         return None
 
     value = float(pm25_value)
 
+    
     if 0.0 <= value <= 12.0:
         return "Good"
     if 12.0 < value <= 35.4:
@@ -44,27 +46,29 @@ def add_air_quality_columns(
     pm25_column: str = PM25_COLUMN,
     low_class_threshold_percent: float = 5.0,
 ) -> pd.DataFrame:
-    """Add categorical and numeric air quality labels to a DataFrame."""
+    """Veriye hem yazılı sınıfı hem de modelin kullanacağı sayısal etiketi ekliyorum."""
     if pm25_column not in df.columns:
+        # PM2.5 kolonu yoksa devam etmek mantıklı değil; hangi kolonlar var onu da gösteriyorum.
         raise ValueError(
             f"Column '{pm25_column}' not found. Available columns: {list(df.columns)}"
         )
 
+
     result_df = df.copy()
 
-    # Check missing PM2.5 values before classification.
+    # Sınıflandırmadan önce eksik PM2.5 değeri var mı diye bakıyorum.
     missing_pm25_count = int(result_df[pm25_column].isna().sum())
     print(f"Missing PM2.5 values in '{pm25_column}': {missing_pm25_count}")
 
-    # Create categorical air-quality class from PM2.5 values.
+    # PM2.5 değerlerinden hava kalitesi sınıfını oluşturuyorum.
     result_df["air_quality_class"] = result_df[pm25_column].apply(
         pm25_to_air_quality_class)
 
-    # Create numeric labels for modeling.
+    # Modelde kullanmak için sınıfları sayısal etikete çeviriyorum.
     result_df["air_quality_label"] = result_df["air_quality_class"].map(
         CLASS_LABEL_MAP)
 
-    # Count table by class.
+    # Her sınıftan kaç tane var, onu tabloya döküyorum.
     class_counts = (
         result_df["air_quality_class"]
         .value_counts(dropna=False)
@@ -74,7 +78,8 @@ def add_air_quality_columns(
     print("\nClass counts:")
     print(class_counts.to_string(index=False))
 
-    # Percentage distribution table by class.
+    # Sınıfların yüzdelik dağılımını da ayrı tabloya alıyorum.
+   
     class_percentages = (
         result_df["air_quality_class"]
         .value_counts(dropna=False, normalize=True)
@@ -87,7 +92,7 @@ def add_air_quality_columns(
     print("\nClass distribution (%):")
     print(class_percentages.to_string(index=False))
 
-    # Comment if some classes are underrepresented.
+    # Bazı sınıflar az kaldıysa burada kısa bir not düşüyorum.
     non_null_percentages = class_percentages[
         class_percentages["air_quality_class"].notna()
     ].copy()
@@ -96,11 +101,13 @@ def add_air_quality_columns(
     ]
 
     if low_classes.empty:
+        # Eğer düşük oranlı sınıf yoksa veri dengesi için ekstra bir uyarı vermiyorum.
         print(
             "\nClass balance comment: No class is below "
             f"{low_class_threshold_percent:.1f}%."
         )
     else:
+        # Az görünen sınıfları raporda özellikle belirtmek lazım, çünkü model onları öğrenmekte zorlanabilir.
         low_class_names = ", ".join(
             low_classes["air_quality_class"].astype(str).tolist())
         print(
@@ -116,6 +123,7 @@ def add_air_quality_columns(
 
 
 def parse_args() -> argparse.Namespace:
+    # Bu dosyayı terminalden farklı input/output yollarıyla kullanabilmek için argümanları ayarlıyorum.
     parser = argparse.ArgumentParser(
         description=(
             "Add AQI-like PM2.5 class and numeric label columns to a cleaned dataset."
@@ -146,6 +154,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    # Ana akış: veriyi oku, sınıfları ekle, sonra yeni CSV olarak kaydet.
     args = parse_args()
 
     df = pd.read_csv(args.input)
@@ -155,10 +164,11 @@ def main() -> None:
         low_class_threshold_percent=args.low_class_threshold_percent,
     )
 
+    
     df_with_classes.to_csv(args.output, index=False)
     print(f"\nSaved output file: {args.output}")
 
-    # Short note requested by the project scope.
+    # Proje kapsamında istenen kısa notu da en sona ekliyorum.
     print(
         "\nNote: This classification task is created as an extension to your "
         "original PM2.5 regression problem."

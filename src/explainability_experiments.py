@@ -15,8 +15,9 @@ from pathlib import Path
 os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
+# İşlemciyi fazla zorlamasın diye paralel thread sayısını sakin tutuyorum.
 
-CLASS_NAME_MAP = {
+CLASS_NAME_MAP = {  #Sayısal sınıfları isimlere çeviriyor.
     0: "Good",
     1: "Moderate",
     2: "Unhealthy for Sensitive Groups",
@@ -29,6 +30,7 @@ TIME_COLUMNS = ["year", "month", "day", "hour"]
 
 
 def parse_args() -> argparse.Namespace:
+    # Açıklanabilirlik çıktılarında kaç örnek kullanacağımı terminalden ayarlayabiliyorum.
     parser = argparse.ArgumentParser(
         description="Create dependency-free LIME-style explanations for the PM2.5 classifier."
     )
@@ -48,6 +50,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def sort_chronologically(df: pd.DataFrame) -> pd.DataFrame:
+    # Veriyi yine zaman sırasına alıyorum
     sort_cols = [col for col in TIME_COLUMNS if col in df.columns]
     if sort_cols:
         return df.sort_values(sort_cols).reset_index(drop=True)
@@ -57,20 +60,24 @@ def sort_chronologically(df: pd.DataFrame) -> pd.DataFrame:
 def prepare_classification_data(
     df: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.Series]:
+    # Sınıflandırma için hedefi ayırıp modele verilmemesi gereken kolonları temizliyorum.
     if "air_quality_label" not in df.columns:
         raise ValueError("Missing target column: air_quality_label")
 
     df = sort_chronologically(df)
     y = df["air_quality_label"].astype(int).copy()
     drop_cols = [col for col in LEAKAGE_COLUMNS if col in df.columns]
+    # PM2.5 ve ondan üretilen sınıf kolonlarını çıkarıyorum; açıklama da temiz veri üstünden olsun.
     X = df.drop(columns=drop_cols)
 
     bool_cols = X.select_dtypes(include=["bool"]).columns.tolist()
     if bool_cols:
+        # Boolean kolonları sayıya çeviriyorum ki model tarafında tip karmaşası olmasın.
         X[bool_cols] = X[bool_cols].astype(int)
 
     non_numeric = X.select_dtypes(exclude=[np.number]).columns.tolist()
     if non_numeric:
+        # Bu dosyada model direkt sayısal veri bekliyor; kategorik kolon kalırsa burada yakalıyorum.
         raise ValueError(
             f"Non-numeric columns found after preprocessing: {non_numeric}")
 
@@ -80,6 +87,7 @@ def prepare_classification_data(
 def chronological_split(
     X: pd.DataFrame, y: pd.Series, test_size: float
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    # Test kısmını verinin sonundan ayırıyorum; geçmişle eğitip geleceği denemiş gibi oluyoruz.
     split_idx = int(len(X) * (1.0 - test_size))
     return X.iloc[:split_idx], X.iloc[split_idx:], y.iloc[:split_idx], y.iloc[split_idx:]
 
@@ -87,6 +95,7 @@ def chronological_split(
 def sample_rows(
     X: pd.DataFrame, y: pd.Series, sample_size: int
 ) -> tuple[pd.DataFrame, pd.Series]:
+    # Çok büyük veride açıklama almak ağırlaştığı için zaman boyunca eşit aralıklı örnekler seçiyor
     if not sample_size or len(X) <= sample_size:
         return X, y
     idx = np.linspace(0, len(X) - 1, sample_size, dtype=int)
@@ -101,13 +110,15 @@ def local_lime_explanation(
     perturbations: int,
     random_state: int,
 ) -> pd.DataFrame:
+    # Tek bir tahmin için hangi feature’lar bu kararı artırdı veya azalttı?
     rng = np.random.default_rng(random_state)
     feature_names = X_train.columns.to_numpy()
     train_values = X_train.to_numpy(dtype=float)
-    x0 = instance.to_numpy(dtype=float)
+    x0 = instance.to_numpy(dtype=float)  #Feature isimleri, train değerleri ve açıklanacak örnek numpy formatına çevriliyor.
 
     means = np.nanmean(train_values, axis=0)
     stds = np.nanstd(train_values, axis=0)
+    # Standart sapması sıfır olan kolon olursa bölme hatası çıkmasın diye 1'e çekiyorum.
     stds = np.where(stds <= 1e-9, 1.0, stds)
 
     binary_mask = np.array(
@@ -115,11 +126,13 @@ def local_lime_explanation(
             {0, 1}) for col in X_train.columns]
     )
 
+    # Açıklanacak örneğin etrafında rastgele sentetik örnekler oluşturuluyor
     noise = rng.normal(loc=0.0, scale=0.75, size=(
         perturbations, len(feature_names)))
     synthetic = x0 + noise * stds
 
     if binary_mask.any():
+        # 0/1 kolonları normal dağılımla bozulmak yerine yine 0/1 kalacak şekilde üretiyorum.
         binary_rates = np.clip(np.nanmean(
             train_values[:, binary_mask], axis=0), 0.01, 0.99)
         synthetic[:, binary_mask] = rng.binomial(
@@ -127,23 +140,28 @@ def local_lime_explanation(
         )
 
     synthetic[0, :] = x0
+    # İlk sentetik satır orijinal örnek yapılıyor.
     synthetic_df = pd.DataFrame(synthetic, columns=X_train.columns)
 
     proba = model.predict_proba(synthetic_df)
     class_index = list(model.classes_).index(predicted_class)
+    # Model bu sentetik örnekler için sınıf olasılıkları üretiyor.
     target_proba = proba[:, class_index]
 
     scaled_distance = np.sqrt(np.sum(((synthetic - x0) / stds) ** 2, axis=1))
-    kernel_width = np.sqrt(len(feature_names)) * 0.75
-    weights = np.exp(-((scaled_distance**2) / (kernel_width**2)))
+    kernel_width = np.sqrt(len(feature_names)) * 0.75 #Sentetik örneklerin orijinal örneğe uzaklığı hesaplanıyor.
+    
+    weights = np.exp(-((scaled_distance**2) / (kernel_width**2)))  ## Asıl örneğe yakın sahte satırlara daha çok ağırlık veriyorum.
 
     local_X = (synthetic - means) / stds
     surrogate = Ridge(alpha=1.0, random_state=random_state)
-    surrogate.fit(local_X, target_proba, sample_weight=weights)
+    
+    surrogate.fit(local_X, target_proba, sample_weight=weights) #Lokal bölgede Ridge surrogate model eğitiliyor.
 
     coefs = surrogate.coef_
+    # Katsayı ile örneğin değeri birleşince bu gözlemde hangi özellik ne kadar itmiş onu buluyorum.
     contributions = coefs * ((x0 - means) / stds)
-    explanation = pd.DataFrame(
+    explanation = pd.DataFrame(   #En etkili feature’lar üstte olacak şekilde tabloya koyuyorum.
         {
             "feature": feature_names,
             "instance_value": x0,
@@ -164,6 +182,7 @@ def save_bar_plot(
     output_path: Path,
     top_n: int = 15,
 ) -> None:
+    # feature importance grafiği kaydediyor.
     top = df.head(top_n).iloc[::-1]
     plt.figure(figsize=(9, 6))
     colors = ["#31688e" if value >=
@@ -186,6 +205,7 @@ def maybe_run_shap_explanations(
     sample_size: int,
     random_state: int,
 ) -> str:
+    # SHAP opsiyonel; kuruluysa çalıştırıyorum, kurulu değilse akışı bozmadan not düşüyorum.
     try:
         import shap
     except ImportError:
@@ -198,8 +218,10 @@ def maybe_run_shap_explanations(
         pd.Series(np.zeros(len(X_fit), dtype=int), index=X_fit.index),
         background_size,
     )
+    # SHAP için küçük bir arka plan örneği seçiyorum
     X_shap, y_shap = sample_rows(X_test, y_test, sample_size)
 
+    # Modelin predict_proba çıktısını açıklıyoruz, yani sınıf olasılıklarına bakıyorum.
     explainer = shap.Explainer(
         model.predict_proba,
         shap.maskers.Independent(background),
@@ -213,9 +235,11 @@ def maybe_run_shap_explanations(
 
     values = np.asarray(shap_values.values)
     if values.ndim == 2:
+        
         mean_abs = np.abs(values).mean(axis=0)
         class_names = ["model_output"]
     else:
+        
         mean_abs = np.abs(values).mean(axis=(0, 2))
         class_names = [CLASS_NAME_MAP[int(label)] for label in model.classes_]
 
@@ -236,6 +260,7 @@ def maybe_run_shap_explanations(
     )
 
     if values.ndim == 3:
+        # Sınıf sınıf bakmak istersek diye SHAP önemlerini ayrıca tabloya yazıyorum.
         per_class_rows = []
         for class_index, class_name in enumerate(class_names):
             class_importance = np.abs(values[:, :, class_index]).mean(axis=0)
@@ -255,6 +280,7 @@ def maybe_run_shap_explanations(
     max_local = min(6, len(X_shap))
     predictions = model.predict(X_shap.iloc[:max_local])
     for local_id in range(max_local):
+        # İlk birkaç test örneği için tekil SHAP grafikleri de çıkarıyorum.
         predicted_class = int(predictions[local_id])
         class_index = list(model.classes_).index(predicted_class)
         if values.ndim == 3:
@@ -298,6 +324,7 @@ def maybe_run_shap_explanations(
 
 
 def main() -> None:
+    # Açıklanabilirlik akışı burada: modeli eğit, global önemleri çıkar, sonra tekil örnekleri açıkla.
     args = parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -307,6 +334,7 @@ def main() -> None:
         X, y, args.test_size)
     X_fit, y_fit = sample_rows(X_train, y_train, args.train_sample_size)
 
+    # Açıklayacağım modeli burada tekrar eğitiyorum; ana classification dosyasındaki en iyi modele yakın bir kurulum.
     model = HistGradientBoostingClassifier(random_state=args.random_state)
     start = time.perf_counter()
     model.fit(X_fit, y_fit)
@@ -315,6 +343,7 @@ def main() -> None:
     y_pred = model.predict(X_test)
     macro_f1 = f1_score(y_test, y_pred, average="macro", zero_division=0)
 
+    # Global önem tarafında "bu kolonu bozarsam skor ne kadar düşüyor?" mantığıyla bakıyorum.
     X_importance, y_importance = sample_rows(
         X_test, y_test, args.importance_sample_size
     )
@@ -347,6 +376,7 @@ def main() -> None:
     local_rows: list[pd.DataFrame] = []
     selected_indices: list[int] = []
     for class_id in sorted(CLASS_NAME_MAP):
+        # Mümkünse her sınıftan bir örnek seçiyorum ki açıklamalar tek sınıfa sıkışmasın.
         class_positions = np.flatnonzero(y_test.to_numpy() == class_id)
         if len(class_positions) == 0:
             continue
@@ -355,6 +385,7 @@ def main() -> None:
             break
 
     for explanation_id, position in enumerate(selected_indices, start=1):
+        # Seçtiğim test satırını tek tek açıklıyorum; raporda örnek vaka gibi kullanılabilir.
         instance = X_test.iloc[position]
         true_class = int(y_test.iloc[position])
         predicted_class = int(model.predict(instance.to_frame().T)[0])
@@ -400,6 +431,7 @@ def main() -> None:
 
     shap_status = "SHAP not requested"
     if args.enable_shap:
+        # Kullanıcı isterse daha detaylı SHAP çıktısını da aynı klasöre ekliyorum.
         shap_status = maybe_run_shap_explanations(
             model=model,
             X_fit=X_fit,
